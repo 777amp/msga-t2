@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install fonts and Xvfb for tests & smoke launch
         run: |
@@ -31,7 +31,7 @@ jobs:
           chmod +x scripts/release-rpi4-static.sh
           scripts/release-rpi4-static.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rpi4-static
           path: |
@@ -40,7 +40,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rpi4-static-symbols
           path: dist/msga-rpi4-arm64.debug
@@ -51,14 +51,14 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build and test Debian Bookworm arm64 .deb
         run: |
           chmod +x scripts/release-rpi4-deb.sh
           scripts/release-rpi4-deb.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rpi4-deb
           path: dist/msga_*_arm64.deb
@@ -73,9 +73,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: rpi4-*
           path: release-assets

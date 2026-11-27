@@ -48,6 +48,12 @@ RUN apt-get update -q && apt-get install -y -q --no-install-recommends \
     ln -sf /usr/bin/ld.lld-16 /usr/local/bin/ld.lld && \
     ln -sf /usr/bin/llvm-strip-16 /usr/local/bin/llvm-strip
 
+# Bookworm ships wayland-protocols 1.31; cursor-shape-v1.xml arrived in 1.32.
+# Pure XML build-time protocol definitions (no runtime dependency).
+RUN curl -fL https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.41/downloads/wayland-protocols-1.41.tar.xz | tar xJ -C /tmp && \
+    cp -r /tmp/wayland-protocols-1.41/stable /tmp/wayland-protocols-1.41/staging /tmp/wayland-protocols-1.41/unstable /usr/share/wayland-protocols/ && \
+    rm -rf /tmp/wayland-protocols-1.41
+
 ENV CC=clang CXX=clang++
 WORKDIR /
 DOCKERFILE
