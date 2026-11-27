@@ -55,7 +55,9 @@ const wl_pointer_listener kPointerListener = {
     .axis_value120 = [](
                          void *d, wl_pointer *, uint32_t axis, int32_t v
                      ) { static_cast<WlApp *>(d)->onPointerAxisValue120(axis, v); },
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION
     .axis_relative_direction = [](void *, wl_pointer *, uint32_t, uint32_t) {},
+#endif
 };
 
 // Swipe dx/dy are surface-local, i.e. logical pixels: the plat contract.
@@ -187,7 +189,11 @@ uint32_t shapeFor(Cursor c) {
 
 void WlApp::bindSeat(uint32_t name, uint32_t version) {
     // One seat: multi-seat desktops are vanishingly rare for a chat app.
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION
     seatVersion = std::min(version, 9u);
+#else
+    seatVersion = std::min(version, 8u);
+#endif
     seat =
         static_cast<wl_seat *>(wl_registry_bind(registry, name, &wl_seat_interface, seatVersion));
     wl_seat_add_listener(seat, &kSeatListener, this);
