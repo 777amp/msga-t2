@@ -23,10 +23,12 @@ const wl_surface_listener kSurfaceListener = {
         [](void *d, wl_surface *, wl_output *o) { static_cast<WlWindow *>(d)->onSurfaceEnter(o); },
     .leave =
         [](void *d, wl_surface *, wl_output *o) { static_cast<WlWindow *>(d)->onSurfaceLeave(o); },
+#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
     .preferred_buffer_scale     = [](
                                       void *d, wl_surface *, int32_t s
                                   ) { static_cast<WlWindow *>(d)->onPreferredBufferScale(s); },
     .preferred_buffer_transform = [](void *, wl_surface *, uint32_t) {},
+#endif
 };
 
 const xdg_surface_listener kXdgSurfaceListener = {

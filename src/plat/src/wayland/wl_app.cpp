@@ -245,8 +245,13 @@ void WlApp::onGlobal(uint32_t name, const char *iface, uint32_t version) {
         return wl_registry_bind(registry, name, &i, std::min(version, maxVersion));
     };
     if (is(wl_compositor_interface)) {
+#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
         compositorVersion = std::min(version, 6u);
         compositor        = static_cast<wl_compositor *>(bind(wl_compositor_interface, 6));
+#else
+        compositorVersion = std::min(version, 5u);
+        compositor        = static_cast<wl_compositor *>(bind(wl_compositor_interface, 5));
+#endif
     } else if (is(wl_shm_interface)) {
         shm = static_cast<wl_shm *>(bind(wl_shm_interface, 1));
     } else if (is(xdg_wm_base_interface)) {
