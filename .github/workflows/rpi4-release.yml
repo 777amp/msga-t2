@@ -1,0 +1,119 @@
+name: Raspberry Pi 4B Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rpi4-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rpi4-static:
+    name: Build & Test Static Binary (RPi 4B arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install fonts and Xvfb for tests & smoke launch
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            xvfb xauth fonts-dejavu-core fonts-liberation2 fonts-noto-core fonts-noto-color-emoji
+
+      - name: Build, test, and smoke launch static RPi 4B binary
+        run: |
+          chmod +x scripts/release-rpi4-static.sh
+          scripts/release-rpi4-static.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpi4-static
+          path: |
+            dist/msga-rpi4-arm64
+            dist/msga-rpi4-arm64.manifest
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpi4-static-symbols
+          path: dist/msga-rpi4-arm64.debug
+          retention-days: 30
+
+  rpi4-deb:
+    name: Build & Test .deb Package (RPi OS Bookworm/Trixie arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test Debian Bookworm arm64 .deb
+        run: |
+          chmod +x scripts/release-rpi4-deb.sh
+          scripts/release-rpi4-deb.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpi4-deb
+          path: dist/msga_*_arm64.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [rpi4-static, rpi4-deb]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rpi4-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Prepare checksums and create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -f release-assets/*.debug
+
+          MSGA_VERSION="$(grep -m1 'MSGA_VERSION' version.cmake | grep -oE '[0-9]+')"
+          TAG="v${MSGA_VERSION}-rpi4.${GITHUB_RUN_NUMBER}"
+
+          (cd release-assets && sha256sum msga-rpi4-arm64 msga_*_arm64.deb > SHA256SUMS.txt)
+          ls -lh release-assets
+
+          sed 's/^          //' > notes.md <<EOF
+          ## msga v${MSGA_VERSION} — Raspberry Pi 4B (64-bit aarch64)
+
+          Optimized specifically for **Raspberry Pi 4B (BCM2711 / ARM Cortex-A72)** on 64-bit Raspberry Pi OS (Bookworm & Trixie):
+          - Compiled with \`-O3 -mcpu=cortex-a72\` + **ThinLTO** (avoids ARMv8 Crypto extensions unavailable on Pi 4B)
+          - Hand-tuned **ARM64 NEON SIMD** pixel blending, text glyph compositing, and RGBA premultiplication
+          - **STBI_NEON** accelerated JPEG/PNG decoding + **NEON libwebp** support
+          - **ChaCha20-Poly1305** prioritized in Mbed TLS + full hash/AES/ECP tables for faster TLS on Pi 4B
+          - 16 MB FreeType glyph cache
+
+          ### Downloads
+          - **\`msga_${MSGA_VERSION}_arm64.deb\`** — Install on Raspberry Pi OS 64-bit: \`sudo apt install ./msga_${MSGA_VERSION}_arm64.deb\`
+          - **\`msga-rpi4-arm64\`** — Single fully static musl binary (zero dependencies): \`chmod +x msga-rpi4-arm64 && ./msga-rpi4-arm64\`
+          EOF
+
+          gh release create "$TAG" \
+            --title "msga v${MSGA_VERSION} (Raspberry Pi 4B arm64)" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA" \
+            --latest \
+            release-assets/*
+
+          echo "Published release: $(gh release view "$TAG" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
